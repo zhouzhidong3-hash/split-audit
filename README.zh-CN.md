@@ -4,6 +4,10 @@
 
 在训练前找出训练集和验证集之间的重复图像、相同图像的标注冲突，以及缩放或重压缩产生的疑似副本。全程离线，原图和标签只读。
 
+[查看查重和修复前后的结果](examples/leakage.ipynb) · [在 Google Colab 运行](https://colab.research.google.com/github/zhouzhidong3-hash/split-audit/blob/main/examples/leakage.ipynb)
+
+用六张合成图复查验证集，改一个数字就能重新引入泄漏。运行时请选择全新的 Python 3.12+ 环境。私人数据请留在本地。
+
 ![合成图示例：压缩副本的标签冲突](docs/synthetic-example.png)
 
 ## 安装为命令行工具

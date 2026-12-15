@@ -6,6 +6,10 @@
 
 Catch train/validation overlap even when filenames differ. Exact pixel matches, possible resized copies and conflicting captions go into separate fields. The scanner never moves your files. This is an early CLI release.
 
+[Inspect the before and after results](examples/leakage.ipynb) · [Run in Google Colab](https://colab.research.google.com/github/zhouzhidong3-hash/split-audit/blob/main/examples/leakage.ipynb)
+
+Try six synthetic images, rebuild the validation set and reintroduce a leak by changing one number. Use a fresh Python 3.12+ runtime. Keep private data local.
+
 ![Synthetic review card showing a resized copy with different text labels](docs/synthetic-example.png)
 
 ## Install the commands
