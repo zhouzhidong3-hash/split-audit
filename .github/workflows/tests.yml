@@ -25,7 +25,18 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: "python -m pip install --only-binary=:all: -r requirements.txt"
       - run: python split_audit.py --help
-      - run: python -m unittest -v
+      - name: Run the audit test suite
+        id: suite
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest -v 2>&1 | tee audit-tests.log
+      - name: Summarize test diagnostics
+        if: ${{ !cancelled() && (steps.suite.outcome == 'success' || steps.suite.outcome == 'failure') }}
+        uses: zhouzhidong3-hash/logcue-local@bd96358dd07a515bb0508586583950bef4b91ab2 # v0.5.0
+        with:
+          logs: audit-tests.log
+          limit: '8'
       - name: Install and smoke-test away from the source tree
         shell: bash
         run: |
