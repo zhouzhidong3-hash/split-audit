@@ -8,22 +8,22 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-
-def safe(p):
-    return not p.is_symlink() and not getattr(p, "is_junction", lambda: False)() and p.name.casefold() != "downloads"
+from layouts import LAYOUTS, boxes, read_label, safe, splits
 
 
-def audit(root, near=False):
+def audit(root, near=False, layout="adjacent", yolo_boxes=False):
     from similarity import feature, pairs
     features = {}
     low_detail = set()
     groups = defaultdict(list)
     bad = []
     counts = {}
-    for split in sorted(root.iterdir()):
-        if not safe(split) or not split.is_dir():
-            continue
-        counts[split.name] = 0
+    stats = {}
+    label_owners = {}
+    for split_name, split, label_root in splits(root, layout):
+        counts[split_name] = 0
+        stats[split_name] = dict(labeled=0, empty=0, absent=0, invalid=0)
+
         def unreadable(exc):
             path = Path(exc.filename or split)
             bad.append(dict(path=path.relative_to(root).as_posix(), error=type(exc).__name__))
@@ -43,12 +43,24 @@ def audit(root, near=False):
                         rgba = ImageOps.exif_transpose(im).convert("RGBA")
                         h = hashlib.sha256(str(rgba.size).encode())
                         h.update(rgba.tobytes())
-                    label = p.with_suffix(".txt")
-                    if not safe(label):
-                        raise ValueError("Linked label")
-                    content = label.read_text(encoding="utf-8-sig").strip() if label.is_file() else None
-                    digest = hashlib.sha256(content.encode()).hexdigest() if content is not None else None
-                    groups[h.hexdigest()].append(dict(split=split.name, path=rel, label_sha256=digest))
+                    label = (label_root / p.relative_to(split)).with_suffix(".txt")
+                    fingerprint = None
+                    try:
+                        content = read_label(root, label)
+                        if content is not None:
+                            if layout != "adjacent" or yolo_boxes:
+                                owner = label_owners.setdefault(label, rel)
+                                if owner != rel:
+                                    bad.append(dict(path=rel, error="AmbiguousLabel", other=owner))
+                            canonical = boxes(content) if yolo_boxes else content
+                            fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
+                        state = "absent" if content is None else "labeled" if content else "empty"
+                    except (ValueError, OSError) as exc:
+                        state = "invalid"
+                        error = str(exc) if str(exc).startswith("Invalid detection box on line ") else type(exc).__name__
+                        bad.append(dict(path=label.relative_to(root).as_posix(), error=error))
+                    stats[split_name][state] += 1
+                    groups[h.hexdigest()].append(dict(split=split_name, path=rel, label_sha256=fingerprint))
                     key = h.hexdigest()
                     if near and key not in features and key not in low_detail:
                         signature = feature(rgba)
@@ -56,7 +68,7 @@ def audit(root, near=False):
                             low_detail.add(key)
                         else:
                             features[key] = signature
-                    counts[split.name] += 1
+                    counts[split_name] += 1
                 except (ValueError, OSError, Image.DecompressionBombError) as exc:
                     bad.append(dict(path=rel, error=type(exc).__name__))
     findings = []
@@ -70,6 +82,8 @@ def audit(root, near=False):
     report = dict(counts=counts, errors=bad, duplicates=findings,
                 cross_split_groups=sum(x["cross_split"] for x in findings))
 
+    if layout != "adjacent" or yolo_boxes:
+        report.update(layout=layout, label_stats=stats, label_mode="yolo-boxes" if yolo_boxes else "text")
     if near:
         report["low_detail_unique_skipped"] = len(low_detail)
         report["near_candidates"] = list(pairs(features, groups))
@@ -80,6 +94,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--layout", choices=LAYOUTS, default="adjacent")
+    parser.add_argument("--yolo-boxes", action="store_true", help="Validate detection boxes and ignore row order")
     parser.add_argument("--near", action="store_true", help="Report visually similar cross-split pairs")
     parser.add_argument("--fail-on-near", action="store_true", help="Enable --near and fail on candidates")
     parser.add_argument("--review", type=Path, help="New private HTML file with embedded thumbnails")
@@ -96,14 +112,15 @@ def main():
             or any(root in p.parents or p.exists() or not p.parent.is_dir() for p in outputs)
             or any(p.is_symlink() for p in [args.report, args.review] if p)):
         parser.error("Use separate new files outside the dataset and a positive review limit")
-    result = audit(root, near=args.near or args.fail_on_near)
     try:
+        result = audit(root, near=args.near or args.fail_on_near,
+                       layout=args.layout, yolo_boxes=args.yolo_boxes)
         with dest.open("x", encoding="utf8") as f:
             json.dump(result, f, ensure_ascii=False, indent=2)
         if args.review:
             from review import write_review
             write_review(root, result, args.review, args.review_limit)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         parser.error(str(exc))
     if len([n for n in result["counts"].values() if n]) < 2 or result["errors"]:
         return 2

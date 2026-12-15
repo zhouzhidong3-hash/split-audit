@@ -123,6 +123,14 @@ def write_review(root, result, output, limit=50):
         <p>{total} images · {len(exact)} exact groups · {len(near)} possible pairs · {errors} read errors</p>
         <p>Showing {len(shown)} of {len(groups)} groups. Label conflicts appear first.</p></header>
         <p>Private report with thumbnails and relative paths. Review before sharing.</p>""")
+        if "label_stats" in result:
+            f.write(f'<details><summary>Labels · {clean(result["layout"])} · {clean(result["label_mode"])}</summary><ul>')
+            for split, stats in result["label_stats"].items():
+                f.write(f'<li><bdi>{clean(split)}</bdi> · {stats["labeled"]} labeled · {stats["empty"]} empty · '
+                        f'{stats["absent"]} absent · {stats["invalid"]} invalid</li>')
+            f.write("</ul></details>")
+            if not any(v["labeled"] + v["empty"] for v in result["label_stats"].values()):
+                f.write("<p><strong>No readable label files. Check the selected layout.</strong></p>")
         if errors or sum(n > 0 for n in result["counts"].values()) < 2:
             f.write("<p><strong>Incomplete scan. Check the JSON report before drawing conclusions.</strong></p>")
         if "near_candidates" not in result:

@@ -13,6 +13,25 @@
 
 打开本地 demo.html 即可查看六张合成图片的检测结果。Label issues 筛选标签问题，Exact 表示像素完全相同，Possible 表示需要判断的相似候选。展开卡片可查看所有相对路径和完整标签摘要。每张卡展示两份代表文件，冲突提示针对整个组。
 
+## 图片和标签分开存放时
+
+把命令指向数据集根目录，按实际结构指定参数。程序保留分组内的嵌套子目录。
+
+| --layout | 图片 | 标签 |
+| --- | --- | --- |
+| images-first | images/train/day/a.jpg | labels/train/day/a.txt |
+| split-first | val/images/day/a.jpg | val/labels/day/a.txt |
+| adjacent（默认） | train/day/a.jpg | train/day/a.txt |
+
+    python split_audit.py coco8 --layout images-first --yolo-boxes --near --report boxes.json
+    python split_audit.py data --layout split-first --yolo-boxes --report audit.json --review private.html
+
+先核对 counts 和 label_stats。若全部标签都显示 absent，请检查目录结构。分离模式不会回退读取图片旁的同名文件。不同扩展名的图片指向同一个标签时会报告歧义。
+
+可选 --yolo-boxes 按 [YOLO 检测格式](https://docs.ultralytics.com/datasets/detect/) 读取非负整数类别和归一化中心坐标、宽、高。宽高必须大于零。比较时忽略行序、空白及等值小数的格式差异，保留重复框。缺文件和空文件分别统计，两者都可能是负样本。重复图的标注可用性不同需要人工核对。
+
+格式错误会记录相对路径与行号，退出码为 2，仍保留图像查重结果。关闭此参数时按文本顺序比较。不解析 data.yaml，不校验类别表、框边界、分割、姿态、孤立标签或类别名称映射。
+
 ## 审阅自己的数据
 
     python split_audit.py data --near --report report.json --review private.html

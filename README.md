@@ -21,6 +21,25 @@ Use two new output paths outside the dataset. The HTML is optional, script-free 
 
 By default up to 50 groups appear, prioritizing label conflicts, then partial labels. Filters apply to the displayed groups only. Use --review-limit 100 for more. The cap does not limit JSON or detection. If the audit returns 1, check the reports for findings. Exit 2 means the scan or output needs attention.
 
+## Separate image and label trees
+
+Select a layout explicitly. The default is still `adjacent` (text next to each image). Use the dataset root, not the images directory. Relative subfolders are preserved.
+
+| --layout | Image | Text |
+| --- | --- | --- |
+| images-first | images/train/day/a.jpg | labels/train/day/a.txt |
+| split-first | val/images/day/a.jpg | val/labels/day/a.txt |
+| adjacent | train/day/a.jpg | train/day/a.txt |
+
+    python split_audit.py coco8 --layout images-first --yolo-boxes --near --report boxes.json
+    python split_audit.py data --layout split-first --yolo-boxes --report audit.json --review private.html
+
+Check `counts` and `label_stats` first. A wrong layout or missing label tree can leave all labels absent. There is no fallback to adjacent files in the separate layouts. Sharing a label file between two different images with the same stem is reported as ambiguous.
+
+Optional `--yolo-boxes` reads [YOLO detection rows](https://docs.ultralytics.com/datasets/detect/) as a nonnegative integer class and four normalized numbers (center x, center y, width, height). Dimensions must be positive. Comparison ignores row order, whitespace and equivalent decimal notation, while retaining repeated boxes. Missing files and empty files are counted separately. Either can represent a negative image. A difference in label availability across copies warrants review.
+
+Invalid rows are reported by relative path and line number. They cause exit 2 without suppressing the pixel match. Without this flag, text comparison retains row order. This is not a data.yaml parser. It does not check class catalogs, box edges, polygons, pose labels, orphan files or class-name mappings.
+
 ## Synthetic benchmark
 
     python -m pip install -r requirements.txt
