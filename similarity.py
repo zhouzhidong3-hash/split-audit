@@ -21,14 +21,17 @@ def feature(image):
 
 
 def pairs(features, groups):
-    # At most 14 differing bits leave at least one of 15 blocks unchanged.
-    buckets = defaultdict(list)
+    # Split all 480 bits into 15 disjoint 32-bit keys. Interleave bytes
+    # from distant rows and both orientations to avoid blank border runs.
+    # With <=14 flipped bits at least one key is still identical.
+    buckets = [defaultdict(list) for _ in range(15)]
     for key, (bits, thumb, ratio) in sorted(features.items()):
-        slots = [(i, (bits >> (16 * i)) & 65535) for i in range(15)]
+        signature = bits.to_bytes(60, "big")
         candidates = set()
-        for slot in slots:
-            candidates.update(buckets[slot])
-            buckets[slot].append(key)
+        for i, bucket in enumerate(buckets):
+            matches = bucket[signature[i::15]]
+            candidates.update(matches)
+            matches.append(key)
         for other in sorted(candidates):
             prior, preview, shape = features[other]
             distance = (bits ^ prior).bit_count()
@@ -39,7 +42,9 @@ def pairs(features, groups):
                 continue
             diff = ImageChops.difference(Image.frombytes("RGBA", (16, 16), thumb),
                                          Image.frombytes("RGBA", (16, 16), preview))
-            error = max(ImageStat.Stat(diff).mean)
+            # The thumbnail has exactly 256 pixels and four RGBA channels.
+            delta = diff.tobytes()
+            error = max(sum(delta[i::4]) for i in range(4)) / 256
             if error > 8:
                 continue
             labels = {f["label_sha256"] for f in left + right}
