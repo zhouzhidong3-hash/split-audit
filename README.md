@@ -1,5 +1,7 @@
 # Split Audit
 
+[Report a problem](https://github.com/zhouzhidong3-hash/split-audit/issues/new?template=report.yml) · English or 中文. Do not attach dataset images, HTML reports, label contents, hashes, or private filenames.
+
 [简体中文](README.zh-CN.md) · [Test runs](../../actions/workflows/tests.yml)
 
 Catch train/validation overlap even when filenames differ. Exact pixel matches, possible resized copies and conflicting captions go into separate fields. The scanner never moves your files. This is an early CLI release.

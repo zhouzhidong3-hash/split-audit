@@ -1,5 +1,7 @@
 # Split Audit · 图像数据集交叉检查
 
+[用中文或英文反馈问题](https://github.com/zhouzhidong3-hash/split-audit/issues/new?template=report.yml)。反馈内容会公开，请使用合成示例，去掉私人文件、路径和账号信息。
+
 在训练前找出训练集和验证集之间的重复图像、相同图像的标注冲突，以及缩放或重压缩产生的疑似副本。全程离线，原图和标签只读。
 
 ![合成图示例：压缩副本的标签冲突](docs/synthetic-example.png)

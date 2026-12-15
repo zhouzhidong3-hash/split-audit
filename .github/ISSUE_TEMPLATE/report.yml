@@ -1,0 +1,43 @@
+name: Report a missed copy or a misleading match
+description: Describe a matching, label or report problem using generated images.
+body:
+- type: markdown
+  attributes:
+    value: '**Public report · 公开反馈**
+
+
+      Do not attach dataset images, HTML reports, label contents, hashes, or private filenames.
+
+
+      中文或英文均可。请用合成示例，勿提交任何私人资料。'
+- type: dropdown
+  id: area
+  attributes:
+    label: Area / 问题类型
+    options:
+    - Missed duplicate
+    - Different images grouped together
+    - Label comparison
+    - Offline review
+    - Installation or other
+  validations:
+    required: true
+- type: input
+  id: environment
+  attributes:
+    label: Environment / 环境
+    description: Python, Pillow, OS and Split Audit version
+- type: textarea
+  id: example
+  attributes:
+    label: Steps or minimal example / 复现步骤
+    description: Generate two shapes on a blank background. Save one as PNG and resize the other to a JPEG. State
+      sizes, the quality setting, split layout and flags.
+  validations:
+    required: true
+- type: textarea
+  id: observed
+  attributes:
+    label: Expected and actual results / 预期与实际结果
+  validations:
+    required: true
