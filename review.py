@@ -123,6 +123,24 @@ def write_review(root, result, output, limit=50):
         <p>{total} images · {len(exact)} exact groups · {len(near)} possible pairs · {errors} read errors</p>
         <p>Showing {len(shown)} of {len(groups)} groups. Label conflicts appear first.</p></header>
         <p>Private report with thumbnails and relative paths. Review before sharing.</p>""")
+        if "sources" in result:
+            sources = result["sources"]
+            shared = sources["shared"]
+            f.write(f'<h2>Shared sources: {len(shared)} of {sources["total"]}</h2>')
+            f.write("<p>Based on your source map, independent of pixel matches. "
+                    "Showing up to five paths per split for each listed source. See JSON for all paths.</p>")
+            for index, source in enumerate(shared[:limit], 1):
+                files = source["files"]
+                f.write(f"<details><summary>Source {index} · {len(files)} images</summary><ul>")
+                counts = {}
+                for entry in files:
+                    split = entry["split"]
+                    counts[split] = counts.get(split, 0) + 1
+                    if counts[split] <= 5:
+                        f.write(f'<li><bdi>{clean(entry["path"])}</bdi></li>')
+                f.write("</ul></details>")
+            if len(shared) > limit:
+                f.write(f"<p>Only the first {limit} shared sources are shown.</p>")
         if "label_stats" in result:
             f.write(f'<details><summary>Labels · {clean(result["layout"])} · {clean(result["label_mode"])}</summary><ul>')
             for split, stats in result["label_stats"].items():

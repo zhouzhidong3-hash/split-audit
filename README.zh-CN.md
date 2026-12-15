@@ -2,7 +2,7 @@
 
 [用中文或英文反馈问题](https://github.com/zhouzhidong3-hash/split-audit/issues/new?template=report.yml)。反馈内容会公开，请使用合成示例，去掉私人文件、路径和账号信息。
 
-在训练前找出训练集和验证集之间的重复图像、相同图像的标注冲突，以及缩放或重压缩产生的疑似副本。全程离线，原图和标签只读。
+在训练前找出训练集和验证集之间的重复图像、相同图像的标注冲突、跨组视频来源，以及缩放或重压缩产生的疑似副本。全程离线，原图和标签只读。
 
 [查看查重和修复前后的结果](examples/leakage.ipynb) · [在 Google Colab 运行](https://colab.research.google.com/github/zhouzhidong3-hash/split-audit/blob/main/examples/leakage.ipynb)
 
@@ -14,7 +14,7 @@
 
 在新的 Python 3.12 或更高版本虚拟环境中运行。安装后可在任意目录调用命令。已解压源码时也可在项目根目录运行 python -m pip install .。下文的脚本示例在源码目录中执行。
 
-    python -m pip install "https://github.com/zhouzhidong3-hash/split-audit/archive/refs/tags/v0.4.0.zip"
+    python -m pip install "https://github.com/zhouzhidong3-hash/split-audit/archive/refs/tags/v0.5.0.zip"
     split-audit --help
     split-audit-demo --help
     split-audit-demo demo.html
@@ -25,6 +25,27 @@
     python demo.py demo.html
 
 打开本地 demo.html 即可查看六张合成图片的检测结果。Label issues 筛选标签问题，Exact 表示像素完全相同，Possible 表示需要判断的相似候选。展开卡片可查看所有相对路径和完整标签摘要。每张卡展示两份代表文件，冲突提示针对整个组。
+
+## 同一段视频的帧是否进入了不同分组？
+
+画面不同的两帧也可能来自同一段录像。请按原始录像编号准备 UTF-8 编码的 sources.csv。以下数据集有四张图，前五行是完整 CSV，最后一行在命令行单独运行。
+
+    path,source
+    train/a.png,video-01
+    train/b.png,video-02
+    val/c.png,video-01
+    val/d.png,video-03
+
+运行检查
+
+    split-audit data --source-map sources.csv --near --report audit.json --review review.html
+
+这里 video-01 同时出现在训练集和验证集，即使没有相似图也会返回 1。重建数据集时把同一段录像的帧放到同一组，更新路径后换新报告名复查。也可按采集批次或受试者编号隔离。程序不会猜测来源或移动文件。
+
+* 表头固定为 path,source。每张扫描到的图片恰好一行，使用相对数据集根目录的路径和正斜杠，区分大小写。images-first 示例为 images/train/a.png，split-first 示例为 train/images/a.png。
+* 编号去掉首尾空白后区分大小写，同一来源请统一编号。缺行、重复路径、未知路径或空编号会停止生成报告并返回 2。
+* JSON 的 `sources.total` 是不同来源的数量，`sources.shared` 列出每个跨组来源对应的路径。JSON 和 HTML 省略原始来源编号，但路径仍可能包含个人信息，报告和 CSV 请保留在本地。
+* 本地合成实验中，两段视频各取四帧，交替分组后精确重复和近似候选均为零，仍检出两个跨组来源。按整段视频分组后跨组来源归零。结果取决于来源记录是否准确。
 
 ## 图片和标签分开存放时
 

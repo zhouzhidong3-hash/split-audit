@@ -1,5 +1,6 @@
 """Audit split folders for decoded duplicates and conflicting text labels."""
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -14,7 +15,38 @@ else:
     from layouts import LAYOUTS, boxes, read_label, safe, splits
 
 
-def audit(root, near=False, layout="adjacent", yolo_boxes=False):
+def source_overlap(path, groups):
+    """Join CSV paths to scanned images as strings. Never open paths from the CSV."""
+    remaining = {row["path"]: row["split"] for files in groups.values() for row in files}
+    sources = defaultdict(list)
+    if not safe(path) or not path.is_file():
+        raise ValueError("Expected a regular source map file")
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = csv.reader(stream, strict=True)
+        try:
+            if next(rows, None) != ["path", "source"]:
+                raise ValueError("Expected source map header: path,source")
+            for row in rows:
+                if len(row) != 2 or not row[1].strip() or not row[1].isprintable():
+                    raise ValueError(f"Invalid source map row at line {rows.line_num}")
+                relative, source = row
+                if relative not in remaining:
+                    raise ValueError(f"Unknown or repeated image at source map line {rows.line_num}")
+                sources[source.strip()].append(dict(path=relative, split=remaining.pop(relative)))
+        except csv.Error as exc:
+            raise ValueError(f"Invalid CSV at source map line {rows.line_num}") from exc
+    if remaining:
+        raise ValueError(f"Source map missing {len(remaining)} scanned images")
+    shared = []
+    for files in sources.values():
+        splits_used = sorted({item["split"] for item in files})
+        if len(splits_used) > 1:
+            shared.append(dict(splits=splits_used, files=sorted(files, key=lambda item: item["path"])))
+    shared.sort(key=lambda group: group["files"][0]["path"])
+    return dict(total=len(sources), shared=shared)
+
+
+def audit(root, near=False, layout="adjacent", yolo_boxes=False, source_map=None):
     if __package__:
         from .similarity import feature, pairs
     else:
@@ -88,6 +120,8 @@ def audit(root, near=False, layout="adjacent", yolo_boxes=False):
     report = dict(counts=counts, errors=bad, duplicates=findings,
                 cross_split_groups=sum(x["cross_split"] for x in findings))
 
+    if source_map is not None:
+        report["sources"] = source_overlap(Path(source_map), groups)
     if layout != "adjacent" or yolo_boxes:
         report.update(layout=layout, label_stats=stats, label_mode="yolo-boxes" if yolo_boxes else "text")
     if near:
@@ -102,6 +136,7 @@ def main():
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--layout", choices=LAYOUTS, default="adjacent")
     parser.add_argument("--yolo-boxes", action="store_true", help="Validate detection boxes and ignore row order")
+    parser.add_argument("--source-map", type=Path, help="CSV mapping every relative image path to a source ID")
     parser.add_argument("--near", action="store_true", help="Report visually similar cross-split pairs")
     parser.add_argument("--fail-on-near", action="store_true", help="Enable --near and fail on candidates")
     parser.add_argument("--review", type=Path, help="New private HTML file with embedded thumbnails")
@@ -120,7 +155,7 @@ def main():
         parser.error("Use separate new files outside the dataset and a positive review limit")
     try:
         result = audit(root, near=args.near or args.fail_on_near,
-                       layout=args.layout, yolo_boxes=args.yolo_boxes)
+                       layout=args.layout, yolo_boxes=args.yolo_boxes, source_map=args.source_map)
         with dest.open("x", encoding="utf8") as f:
             json.dump(result, f, ensure_ascii=False, indent=2)
         if args.review:
@@ -133,6 +168,8 @@ def main():
         parser.error(str(exc))
     if len([n for n in result["counts"].values() if n]) < 2 or result["errors"]:
         return 2
+    if args.source_map is not None and result["sources"]["shared"]:
+        return 1
     if args.fail_on_near and result["near_candidates"]:
         return 1
     return int(bool(result["cross_split_groups"] or any(

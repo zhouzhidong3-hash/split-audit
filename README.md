@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) · [Test runs](../../actions/workflows/tests.yml)
 
-Catch train/validation overlap even when filenames differ. Exact pixel matches, possible resized copies and conflicting captions go into separate fields. The scanner never moves your files. This is an early CLI release.
+Catch train/validation overlap by image content or original video ID, even when filenames differ. Exact pixel matches, possible resized copies and conflicting captions go into separate fields. The scanner never moves your files. This is an early CLI release.
 
 [Inspect the before and after results](examples/leakage.ipynb) · [Run in Google Colab](https://colab.research.google.com/github/zhouzhidong3-hash/split-audit/blob/main/examples/leakage.ipynb)
 
@@ -16,7 +16,7 @@ Try six synthetic images, rebuild the validation set and reintroduce a leak by c
 
 Use a fresh Python 3.12+ virtual environment. Once installed, the commands work outside the repository. From an extracted release, use python -m pip install . instead. Script examples below assume the source directory.
 
-    python -m pip install "https://github.com/zhouzhidong3-hash/split-audit/archive/refs/tags/v0.4.0.zip"
+    python -m pip install "https://github.com/zhouzhidong3-hash/split-audit/archive/refs/tags/v0.5.0.zip"
     split-audit --help
     split-audit-demo --help
     split-audit-demo demo.html
@@ -33,6 +33,27 @@ Open demo.html locally. It uses six generated images and needs no personal data.
 Use two new output paths outside the dataset. The HTML is optional, script-free and self-contained. **It contains thumbnails and relative paths. Keep it private.** Text labels are represented by hashes. Previews are resized and flattened on a light background. If pixels changed since scanning, the affected thumbnail is withheld. Rescan if you edit the dataset.
 
 By default up to 50 groups appear, prioritizing label conflicts, then partial labels. Filters apply to the displayed groups only. Use --review-limit 100 for more. The cap does not limit JSON or detection. If the audit returns 1, check the reports for findings. Exit 2 means the scan or output needs attention.
+
+## Did frames from the same video reach both splits?
+
+Two frames can look different and still belong to one recording. Save a UTF-8 file named sources.csv using the original recording IDs. For a four-image dataset, the entire CSV looks like this. Run the command separately.
+
+    path,source
+    train/a.png,video-01
+    train/b.png,video-02
+    val/c.png,video-01
+    val/d.png,video-03
+
+Run the audit
+
+    split-audit data --source-map sources.csv --near --report audit.json --review review.html
+
+Here video-01 crosses train and val, so the command exits 1 even if no images match. Move all frames of a recording together when rebuilding the split, update the paths and rerun with fresh output names. Use session or subject IDs instead if that is the unit you want to hold out. The scanner does not infer IDs or move files.
+
+* Use the exact header above and one row per scanned image. Paths are case-sensitive relative to the dataset root, with forward slashes. For images-first use images/train/a.png. For split-first use train/images/a.png.
+* IDs are case-sensitive after trimming outer whitespace. Use one consistent ID per source. Missing, repeated or unknown paths and blank IDs cause exit 2. An invalid map stops report creation.
+* JSON lists the number of distinct sources in `sources.total` and the paths of overlapping groups in `sources.shared`. Source IDs are omitted from JSON and HTML. Paths may still identify people. Keep both reports and the map private.
+* In a local synthetic check with two four-frame videos, alternating frames across splits produced zero exact or near pairs and two shared sources. Keeping whole videos together produced zero shared sources. The check relies on correct provenance.
 
 ## Separate image and label trees
 
@@ -73,7 +94,7 @@ Use Python 3.12+ and Pillow. Point the tool at a folder whose immediate children
     python split_audit.py data --report report.json
     python -m unittest -v
 
-Exit 0 means no detected cross-split duplicates or label conflicts. Exit 1 flags overlapping splits, inconsistent labels or partially labeled copies. Exit 2 indicates invalid input, unreadable data or fewer than two usable splits. Review the report before taking action. Reports include relative names and hashes. Do not publish them without review.
+Exit 0 means no enabled failure condition was detected. Exit 1 flags shared sources, overlapping splits, inconsistent labels or partially labeled copies. Exit 2 indicates invalid input, unreadable data or fewer than two usable splits. Review the report before taking action. Reports include relative names and hashes. Do not publish them without review.
 
 Matching compares EXIF-oriented decoded RGBA pixels plus dimensions. It will miss visually similar recompressed or cropped copies. Text labels are compared after stripping outer whitespace. Different labels can be intentional. Animated files are flagged for review. Use a trusted local input tree.
 
