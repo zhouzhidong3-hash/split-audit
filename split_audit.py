@@ -8,11 +8,17 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from layouts import LAYOUTS, boxes, read_label, safe, splits
+if __package__:
+    from .layouts import LAYOUTS, boxes, read_label, safe, splits
+else:
+    from layouts import LAYOUTS, boxes, read_label, safe, splits
 
 
 def audit(root, near=False, layout="adjacent", yolo_boxes=False):
-    from similarity import feature, pairs
+    if __package__:
+        from .similarity import feature, pairs
+    else:
+        from similarity import feature, pairs
     features = {}
     low_detail = set()
     groups = defaultdict(list)
@@ -118,7 +124,10 @@ def main():
         with dest.open("x", encoding="utf8") as f:
             json.dump(result, f, ensure_ascii=False, indent=2)
         if args.review:
-            from review import write_review
+            if __package__:
+                from .review import write_review
+            else:
+                from review import write_review
             write_review(root, result, args.review, args.review_limit)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

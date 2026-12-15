@@ -8,6 +8,15 @@ Catch train/validation overlap even when filenames differ. Exact pixel matches, 
 
 ![Synthetic review card showing a resized copy with different text labels](docs/synthetic-example.png)
 
+## Install the commands
+
+Use a fresh Python 3.12+ virtual environment. Once installed, the commands work outside the repository. From an extracted release, use python -m pip install . instead. Script examples below assume the source directory.
+
+    python -m pip install "https://github.com/zhouzhidong3-hash/split-audit/archive/refs/tags/v0.4.0.zip"
+    split-audit --help
+    split-audit-demo --help
+    split-audit-demo demo.html
+
 ## Try the offline review
 
     python -m pip install -r requirements.txt

@@ -26,3 +26,12 @@ jobs:
       - run: "python -m pip install --only-binary=:all: -r requirements.txt"
       - run: python split_audit.py --help
       - run: python -m unittest -v
+      - name: Install and smoke-test away from the source tree
+        shell: bash
+        run: |
+          python -m pip install .
+          cd "$(mktemp -d)"
+          split-audit --help
+          split-audit-demo --help
+          split-audit-demo example.html
+          test -s example.html

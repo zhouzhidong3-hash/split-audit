@@ -6,6 +6,15 @@
 
 ![合成图示例：压缩副本的标签冲突](docs/synthetic-example.png)
 
+## 安装为命令行工具
+
+在新的 Python 3.12 或更高版本虚拟环境中运行。安装后可在任意目录调用命令。已解压源码时也可在项目根目录运行 python -m pip install .。下文的脚本示例在源码目录中执行。
+
+    python -m pip install "https://github.com/zhouzhidong3-hash/split-audit/archive/refs/tags/v0.4.0.zip"
+    split-audit --help
+    split-audit-demo --help
+    split-audit-demo demo.html
+
 ## 无需准备数据的离线演示
 
     python -m pip install -r requirements.txt

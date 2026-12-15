@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "split-audit"
+version = "0.4.0"
+description = "Check image dataset splits and create private duplicate reports."
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+dependencies = ["Pillow>=12.3,<14"]
+
+[project.urls]
+Repository = "https://github.com/zhouzhidong3-hash/split-audit"
+Issues = "https://github.com/zhouzhidong3-hash/split-audit/issues"
+
+[project.scripts]
+split-audit = "split_audit_cli.split_audit:main"
+split-audit-demo = "split_audit_cli.demo:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["split_audit.py", "layouts.py", "review.py", "similarity.py", "benchmark.py", "demo.py"]
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "split_audit_cli"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["split_audit.py", "layouts.py", "review.py", "similarity.py", "benchmark.py", "demo.py", "pyproject.toml", "LICENSE", "README.md", "README.zh-CN.md"]

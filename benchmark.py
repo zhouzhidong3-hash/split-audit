@@ -6,7 +6,10 @@ from pathlib import Path
 from time import perf_counter
 from PIL import Image, ImageDraw
 
-from split_audit import audit
+if __package__:
+    from .split_audit import audit
+else:
+    from split_audit import audit
 
 
 def sample(seed):

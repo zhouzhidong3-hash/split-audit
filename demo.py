@@ -1,11 +1,20 @@
 """Create a self-contained report using only deterministic synthetic fixtures."""
 from pathlib import Path
-import sys
+import argparse
 import tempfile
 
-from benchmark import sample
-from review import write_review
-from split_audit import audit
+if __package__:
+    from .benchmark import sample
+else:
+    from benchmark import sample
+if __package__:
+    from .review import write_review
+else:
+    from review import write_review
+if __package__:
+    from .split_audit import audit
+else:
+    from split_audit import audit
 
 
 def make_demo(root):
@@ -25,7 +34,18 @@ def make_demo(root):
     return audit(root, near=True)
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, nargs="?", default=Path("demo.html"))
+    args = parser.parse_args()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_review(folder, make_demo(folder), args.output)
+    except OSError as exc:
+        parser.error(str(exc))
+    print(f"Created {args.output}")
+
+
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        write_review(folder, make_demo(folder), Path(sys.argv[1] if len(sys.argv) > 1 else "demo.html"))
+    main()
