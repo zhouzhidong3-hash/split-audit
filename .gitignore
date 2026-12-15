@@ -16,3 +16,5 @@ subs/
 *.png
 *.jpg
 *.webp
+*.html
+!docs/synthetic-example.png

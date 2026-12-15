@@ -82,14 +82,29 @@ def main():
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--near", action="store_true", help="Report visually similar cross-split pairs")
     parser.add_argument("--fail-on-near", action="store_true", help="Enable --near and fail on candidates")
+    parser.add_argument("--review", type=Path, help="New private HTML file with embedded thumbnails")
+    parser.add_argument("--review-limit", type=int, default=50)
     args = parser.parse_args()
     root = args.root.resolve()
     dest = args.report.resolve()
     if root in dest.parents or not root.is_dir():
         parser.error("Use an existing split root and a report outside it")
+    outputs = [dest]
+    if args.review:
+        outputs.append(args.review.resolve())
+    if (args.review_limit < 1 or len(set(outputs)) != len(outputs)
+            or any(root in p.parents or p.exists() or not p.parent.is_dir() for p in outputs)
+            or any(p.is_symlink() for p in [args.report, args.review] if p)):
+        parser.error("Use separate new files outside the dataset and a positive review limit")
     result = audit(root, near=args.near or args.fail_on_near)
-    with dest.open("x", encoding="utf8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
+    try:
+        with dest.open("x", encoding="utf8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=2)
+        if args.review:
+            from review import write_review
+            write_review(root, result, args.review, args.review_limit)
+    except OSError as exc:
+        parser.error(str(exc))
     if len([n for n in result["counts"].values() if n]) < 2 or result["errors"]:
         return 2
     if args.fail_on_near and result["near_candidates"]:
